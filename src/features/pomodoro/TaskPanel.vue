@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref } from 'vue'
 
 import Sheet from '@/components/Sheet.vue'
 import type { PomodoroTask } from '@/engine/types'
@@ -12,17 +12,67 @@ const showMenu = ref(false)
 const title = ref('')
 const estimate = ref<number | null>(null)
 const titleInput = ref<HTMLInputElement | null>(null)
+const menuBtn = ref<HTMLButtonElement | null>(null)
+const menuStyle = ref<Record<string, string>>({})
 
 const canSave = computed(() => title.value.trim().length > 0)
 
-async function openAdd() {
+function placeMenu() {
+  const btn = menuBtn.value
+  if (!btn) return
+  const rect = btn.getBoundingClientRect()
+  const gap = 6
+  const menuWidth = 180
+  const estimatedHeight = 140
+  const openUp = rect.bottom + gap + estimatedHeight > window.innerHeight - 8
+  const left = Math.min(
+    Math.max(8, rect.right - menuWidth),
+    window.innerWidth - menuWidth - 8
+  )
+  menuStyle.value = openUp
+    ? {
+        top: 'auto',
+        bottom: `${window.innerHeight - rect.top + gap}px`,
+        left: `${left}px`,
+        right: 'auto'
+      }
+    : {
+        top: `${rect.bottom + gap}px`,
+        bottom: 'auto',
+        left: `${left}px`,
+        right: 'auto'
+      }
+}
+
+function openMenu() {
+  showMenu.value = true
+  void nextTick(placeMenu)
+}
+
+function closeMenu() {
   showMenu.value = false
+}
+
+async function openAdd() {
+  closeMenu()
   title.value = ''
   estimate.value = null
   showAdd.value = true
   await nextTick()
   titleInput.value?.focus()
 }
+
+function onViewportChange() {
+  if (showMenu.value) placeMenu()
+}
+
+window.addEventListener('resize', onViewportChange)
+window.addEventListener('scroll', onViewportChange, true)
+
+onBeforeUnmount(() => {
+  window.removeEventListener('resize', onViewportChange)
+  window.removeEventListener('scroll', onViewportChange, true)
+})
 
 async function saveTask() {
   if (!canSave.value) return
@@ -48,39 +98,16 @@ function progressLabel(task: PomodoroTask) {
   <section class="tasks">
     <header class="header">
       <h2>Tasks</h2>
-      <div class="menu-wrap">
-        <button
-          type="button"
-          class="menu-btn"
-          aria-label="Task options"
-          :aria-expanded="showMenu"
-          @click="showMenu = !showMenu"
-        >
-          <span aria-hidden="true">⋮</span>
-        </button>
-        <div v-if="showMenu" class="menu" role="menu">
-          <button type="button" role="menuitem" @click="openAdd">
-            Add Task
-          </button>
-          <button
-            type="button"
-            role="menuitem"
-            :disabled="!tasks.doneTasks.length"
-            @click="tasks.clearFinished(); showMenu = false"
-          >
-            Clear finished
-          </button>
-          <button
-            type="button"
-            role="menuitem"
-            class="danger"
-            :disabled="!tasks.tasks.length"
-            @click="tasks.clearAll(); showMenu = false"
-          >
-            Clear all tasks
-          </button>
-        </div>
-      </div>
+      <button
+        ref="menuBtn"
+        type="button"
+        class="menu-btn"
+        aria-label="Task options"
+        :aria-expanded="showMenu"
+        @click="showMenu ? closeMenu() : openMenu()"
+      >
+        <span aria-hidden="true">⋮</span>
+      </button>
     </header>
 
     <ul v-if="tasks.tasks.length" class="list">
@@ -121,12 +148,36 @@ function progressLabel(task: PomodoroTask) {
       Add Task
     </button>
 
-    <div
-      v-if="showMenu"
-      class="scrim"
-      aria-hidden="true"
-      @click="showMenu = false"
-    />
+    <Teleport to="body">
+      <div
+        v-if="showMenu"
+        class="menu-layer"
+      >
+        <div class="scrim" aria-hidden="true" @click="closeMenu" />
+        <div class="menu" role="menu" :style="menuStyle">
+          <button type="button" role="menuitem" @click="openAdd">
+            Add Task
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            :disabled="!tasks.doneTasks.length"
+            @click="tasks.clearFinished(); closeMenu()"
+          >
+            Clear finished
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            class="danger"
+            :disabled="!tasks.tasks.length"
+            @click="tasks.clearAll(); closeMenu()"
+          >
+            Clear all tasks
+          </button>
+        </div>
+      </div>
+    </Teleport>
 
     <Sheet :open="showAdd" title="Add Task" @close="showAdd = false">
       <label class="field">
@@ -182,10 +233,6 @@ function progressLabel(task: PomodoroTask) {
   font-weight: 700;
 }
 
-.menu-wrap {
-  position: relative;
-}
-
 .menu-btn {
   width: 32px;
   height: 28px;
@@ -196,16 +243,28 @@ function progressLabel(task: PomodoroTask) {
   line-height: 1;
 }
 
-.menu {
+.menu-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  pointer-events: none;
+}
+
+.scrim {
   position: absolute;
-  top: calc(100% + 6px);
-  right: 0;
-  z-index: 3;
+  inset: 0;
+  pointer-events: auto;
+}
+
+.menu {
+  position: fixed;
+  z-index: 1;
   min-width: 180px;
   padding: 6px;
   border-radius: 10px;
   background: var(--surface);
   box-shadow: var(--shadow);
+  pointer-events: auto;
 }
 
 .menu button {
@@ -228,12 +287,6 @@ function progressLabel(task: PomodoroTask) {
 
 .menu .danger {
   color: var(--red);
-}
-
-.scrim {
-  position: fixed;
-  inset: 0;
-  z-index: 2;
 }
 
 .list {
