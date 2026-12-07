@@ -1,7 +1,10 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
 
-const props = defineProps<{ open: boolean; title?: string }>()
+const props = withDefaults(
+  defineProps<{ open: boolean; title?: string; variant?: 'sheet' | 'modal' }>(),
+  { title: undefined, variant: 'sheet' }
+)
 const emit = defineEmits<{ close: [] }>()
 
 const dialog = ref<HTMLDialogElement | null>(null)
@@ -22,12 +25,29 @@ function onClose() {
 </script>
 
 <template>
-  <dialog ref="dialog" class="sheet" @close="onClose" @click.self="onClose">
+  <dialog
+    ref="dialog"
+    class="sheet"
+    :class="variant"
+    @close="onClose"
+    @click.self="onClose"
+  >
     <div class="panel" @click.stop>
       <header v-if="title || $slots.header" class="header">
         <slot name="header">
           <h2>{{ title }}</h2>
-          <button type="button" class="done" @click="onClose">Done</button>
+          <button
+            v-if="variant === 'modal'"
+            type="button"
+            class="close"
+            aria-label="Close"
+            @click="onClose"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M6 6l12 12M18 6L6 18" />
+            </svg>
+          </button>
+          <button v-else type="button" class="done" @click="onClose">Done</button>
         </slot>
       </header>
       <div class="body">
@@ -93,5 +113,57 @@ function onClose() {
 
 .body {
   padding: 8px 16px 24px;
+}
+
+.modal .panel {
+  inset: 0;
+  margin: auto;
+  width: calc(100% - 32px);
+  max-width: 400px;
+  height: fit-content;
+  max-height: calc(100% - 32px);
+  background: var(--surface);
+  border-radius: 12px;
+  padding-bottom: 0;
+  box-shadow: var(--shadow);
+}
+
+.modal .header {
+  justify-content: center;
+  padding: 14px 48px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--separator);
+}
+
+.modal .header h2 {
+  color: var(--label-secondary);
+  font-size: 14px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.close {
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  translate: 0 -50%;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  color: var(--label-secondary);
+}
+
+.close svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.modal .body {
+  padding: 0 20px;
 }
 </style>

@@ -45,5 +45,14 @@ export const DEFAULT_SETTINGS: AppSettings = {
     autoStartBreaks: true,
     autoStartFocus: false,
     sessionsToBuild: 8
+  },
+  alarm: {
+    sound: 'chime',
+    volume: 50,
+    repeat: 1
+  },
+  focusSound: {
+    sound: 'none',
+    volume: 50
   }
 }

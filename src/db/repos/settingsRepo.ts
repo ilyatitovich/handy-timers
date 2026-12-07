@@ -9,7 +9,9 @@ export async function getSettings(): Promise<AppSettings> {
   return {
     ...DEFAULT_SETTINGS,
     ...stored,
-    pomodoro: { ...DEFAULT_SETTINGS.pomodoro, ...stored.pomodoro }
+    pomodoro: { ...DEFAULT_SETTINGS.pomodoro, ...stored.pomodoro },
+    alarm: { ...DEFAULT_SETTINGS.alarm, ...stored.alarm },
+    focusSound: { ...DEFAULT_SETTINGS.focusSound, ...stored.focusSound }
   }
 }
 

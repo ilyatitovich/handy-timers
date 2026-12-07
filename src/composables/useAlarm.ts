@@ -1,10 +1,14 @@
+import type { AlarmSound, FocusSound } from '@/engine/types'
 import { useSettingsStore } from '@/stores/settings'
 
 let audioCtx: AudioContext | null = null
 
 function getContext(): AudioContext | null {
   if (typeof window === 'undefined') return null
-  const Ctx = window.AudioContext || (window as typeof window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
+  const Ctx =
+    window.AudioContext ||
+    (window as typeof window & { webkitAudioContext?: typeof AudioContext })
+      .webkitAudioContext
   if (!Ctx) return null
   if (!audioCtx) audioCtx = new Ctx()
   return audioCtx
@@ -17,20 +21,224 @@ export async function unlockAudio(): Promise<void> {
   if (ctx.state === 'suspended') await ctx.resume()
 }
 
-function beep(frequency: number, durationMs: number, when = 0) {
+interface Note {
+  frequency: number
+  durationMs: number
+  /** Seconds from the start of the pattern. */
+  at: number
+  type?: OscillatorType
+  /** Relative loudness, 0–1. */
+  level?: number
+}
+
+interface Pattern {
+  notes: Note[]
+  /** Seconds before the pattern may repeat. */
+  length: number
+}
+
+function pulses(count: number, spacing: number, note: Omit<Note, 'at'>): Note[] {
+  return Array.from({ length: count }, (_, i) => ({ ...note, at: i * spacing }))
+}
+
+export const ALARM_SOUNDS: { id: AlarmSound; label: string }[] = [
+  { id: 'chime', label: 'Chime' },
+  { id: 'bell', label: 'Bell' },
+  { id: 'digital', label: 'Digital' },
+  { id: 'kitchen', label: 'Kitchen' }
+]
+
+export const FOCUS_SOUNDS: { id: FocusSound; label: string }[] = [
+  { id: 'none', label: 'None' },
+  { id: 'white', label: 'White Noise' },
+  { id: 'rain', label: 'Rain' },
+  { id: 'brown', label: 'Brown Noise' },
+  { id: 'ticking', label: 'Ticking' }
+]
+
+const PATTERNS: Record<AlarmSound, Pattern> = {
+  chime: {
+    notes: [
+      { frequency: 523, durationMs: 180, at: 0 },
+      { frequency: 659, durationMs: 180, at: 0.2 },
+      { frequency: 784, durationMs: 320, at: 0.4 }
+    ],
+    length: 0.9
+  },
+  bell: {
+    notes: [
+      { frequency: 880, durationMs: 1200, at: 0 },
+      { frequency: 1760, durationMs: 600, at: 0, level: 0.4 }
+    ],
+    length: 1.3
+  },
+  digital: {
+    notes: pulses(4, 0.12, {
+      frequency: 2000,
+      durationMs: 70,
+      type: 'square',
+      level: 0.35
+    }),
+    length: 0.8
+  },
+  kitchen: {
+    notes: pulses(12, 0.07, {
+      frequency: 1400,
+      durationMs: 40,
+      type: 'triangle'
+    }),
+    length: 1
+  }
+}
+
+function beep(note: Note, volume: number, offset = 0) {
   const ctx = getContext()
   if (!ctx) return
+  const peak = 0.5 * (volume / 100) * (note.level ?? 1)
+  if (peak <= 0.0001) return
+  const start = ctx.currentTime + offset + note.at
+  const end = start + note.durationMs / 1000
   const oscillator = ctx.createOscillator()
   const gain = ctx.createGain()
-  oscillator.type = 'sine'
-  oscillator.frequency.value = frequency
-  gain.gain.setValueAtTime(0.0001, ctx.currentTime + when)
-  gain.gain.exponentialRampToValueAtTime(0.25, ctx.currentTime + when + 0.02)
-  gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + when + durationMs / 1000)
+  oscillator.type = note.type ?? 'sine'
+  oscillator.frequency.value = note.frequency
+  gain.gain.setValueAtTime(0.0001, start)
+  gain.gain.exponentialRampToValueAtTime(peak, start + 0.02)
+  gain.gain.exponentialRampToValueAtTime(0.0001, end)
   oscillator.connect(gain)
   gain.connect(ctx.destination)
-  oscillator.start(ctx.currentTime + when)
-  oscillator.stop(ctx.currentTime + when + durationMs / 1000 + 0.05)
+  oscillator.start(start)
+  oscillator.stop(end + 0.05)
+}
+
+function playPattern(sound: AlarmSound, volume: number, repeat: number) {
+  const pattern = PATTERNS[sound]
+  for (let i = 0; i < repeat; i++) {
+    for (const note of pattern.notes) beep(note, volume, i * pattern.length)
+  }
+}
+
+function makeNoiseBuffer(
+  ctx: AudioContext,
+  kind: 'white' | 'brown' | 'rain',
+  seconds = 2
+): AudioBuffer {
+  const length = Math.floor(ctx.sampleRate * seconds)
+  const buffer = ctx.createBuffer(1, length, ctx.sampleRate)
+  const data = buffer.getChannelData(0)
+  let last = 0
+  for (let i = 0; i < length; i++) {
+    const white = Math.random() * 2 - 1
+    if (kind === 'white') {
+      data[i] = white
+    } else if (kind === 'brown') {
+      last = (last + 0.02 * white) / 1.02
+      data[i] = last * 3.5
+    } else {
+      last = 0.95 * last + 0.05 * white
+      data[i] = last
+    }
+  }
+  return buffer
+}
+
+interface FocusAmbient {
+  sound: Exclude<FocusSound, 'none'>
+  nodes: AudioNode[]
+  gain: GainNode
+  stop: () => void
+}
+
+let focusAmbient: FocusAmbient | null = null
+
+function focusPeak(volume: number) {
+  return 0.18 * (volume / 100)
+}
+
+function stopFocusAmbient() {
+  if (!focusAmbient) return
+  focusAmbient.stop()
+  focusAmbient = null
+}
+
+function startFocusAmbient(sound: Exclude<FocusSound, 'none'>, volume: number) {
+  const ctx = getContext()
+  if (!ctx) return
+  if (focusAmbient?.sound === sound) {
+    focusAmbient.gain.gain.setTargetAtTime(focusPeak(volume), ctx.currentTime, 0.05)
+    return
+  }
+  stopFocusAmbient()
+
+  const gain = ctx.createGain()
+  gain.gain.value = focusPeak(volume)
+  gain.connect(ctx.destination)
+
+  const nodes: AudioNode[] = [gain]
+  let stop = () => {
+    for (const node of nodes) {
+      try {
+        if ('stop' in node && typeof node.stop === 'function') node.stop()
+      } catch {
+        /* already stopped */
+      }
+      node.disconnect()
+    }
+  }
+
+  if (sound === 'ticking') {
+    const osc = ctx.createOscillator()
+    const click = ctx.createGain()
+    osc.type = 'sine'
+    osc.frequency.value = 1200
+    click.gain.value = 0
+    osc.connect(click)
+    click.connect(gain)
+    osc.start()
+    nodes.push(osc, click)
+
+    let alive = true
+    const schedule = () => {
+      if (!alive) return
+      const now = ctx.currentTime
+      click.gain.cancelScheduledValues(now)
+      click.gain.setValueAtTime(0.0001, now)
+      click.gain.exponentialRampToValueAtTime(1, now + 0.005)
+      click.gain.exponentialRampToValueAtTime(0.0001, now + 0.04)
+      timer = window.setTimeout(schedule, 1000)
+    }
+    let timer = window.setTimeout(schedule, 0)
+    stop = () => {
+      alive = false
+      window.clearTimeout(timer)
+      try {
+        osc.stop()
+      } catch {
+        /* already stopped */
+      }
+      osc.disconnect()
+      click.disconnect()
+      gain.disconnect()
+    }
+  } else {
+    const source = ctx.createBufferSource()
+    source.buffer = makeNoiseBuffer(ctx, sound)
+    source.loop = true
+    if (sound === 'rain') {
+      const filter = ctx.createBiquadFilter()
+      filter.type = 'lowpass'
+      filter.frequency.value = 900
+      source.connect(filter)
+      filter.connect(gain)
+      nodes.push(source, filter)
+    } else {
+      source.connect(gain)
+      nodes.push(source)
+    }
+    source.start()
+  }
+
+  focusAmbient = { sound, nodes, gain, stop }
 }
 
 export function useAlarm() {
@@ -43,27 +251,71 @@ export function useAlarm() {
     }
   }
 
+  function playAlarm() {
+    if (!settings.settings.soundEnabled) return
+    const { sound, volume, repeat } = settings.settings.alarm
+    playPattern(sound, volume, repeat)
+  }
+
   function playTick() {
     if (!settings.settings.soundEnabled) return
-    beep(880, 80)
+    beep(
+      { frequency: 880, durationMs: 80, at: 0 },
+      settings.settings.alarm.volume
+    )
   }
 
   function playSegmentEnd() {
-    if (settings.settings.soundEnabled) {
-      beep(660, 160, 0)
-      beep(880, 220, 0.18)
-      beep(990, 280, 0.4)
-    }
+    playAlarm()
     vibrate([180, 60, 180, 60, 300])
   }
 
   function playComplete() {
-    if (settings.settings.soundEnabled) {
-      beep(523, 180, 0)
-      beep(659, 180, 0.2)
-      beep(784, 320, 0.4)
-    }
+    playAlarm()
     vibrate([250, 100, 250, 100, 400])
+  }
+
+  /** Plays once, even if sound is turned off app-wide. Pass overrides to preview before store updates settle. */
+  async function previewAlarm(
+    overrides?: Partial<{ sound: AlarmSound; volume: number }>
+  ) {
+    await unlockAudio()
+    const sound = overrides?.sound ?? settings.settings.alarm.sound
+    const volume = overrides?.volume ?? settings.settings.alarm.volume
+    playPattern(sound, volume, 1)
+  }
+
+  async function setFocusAmbient(
+    sound: FocusSound,
+    volume = settings.settings.focusSound.volume
+  ) {
+    await unlockAudio()
+    if (sound === 'none') {
+      stopFocusAmbient()
+      return
+    }
+    startFocusAmbient(sound, volume)
+  }
+
+  function syncFocusAmbient(active: boolean) {
+    if (
+      !active ||
+      !settings.settings.soundEnabled ||
+      settings.settings.focusSound.sound === 'none'
+    ) {
+      stopFocusAmbient()
+      return
+    }
+    void setFocusAmbient(
+      settings.settings.focusSound.sound,
+      settings.settings.focusSound.volume
+    )
+  }
+
+  function setFocusAmbientVolume(volume: number) {
+    const ctx = getContext()
+    if (!ctx || !focusAmbient) return
+    focusAmbient.gain.gain.setTargetAtTime(focusPeak(volume), ctx.currentTime, 0.05)
   }
 
   return {
@@ -71,6 +323,10 @@ export function useAlarm() {
     playTick,
     playSegmentEnd,
     playComplete,
-    vibrate
+    previewAlarm,
+    setFocusAmbient,
+    syncFocusAmbient,
+    setFocusAmbientVolume,
+    stopFocusAmbient
   }
 }

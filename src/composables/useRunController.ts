@@ -29,6 +29,26 @@ export function useRunController(run: Ref<Run | undefined>) {
   )
   useWakeLock(keepAwake)
 
+  const focusAmbientActive = computed(
+    () =>
+      !!run.value &&
+      !!snap.value &&
+      !snap.value.done &&
+      !snap.value.paused &&
+      snap.value.segment?.kind === 'focus'
+  )
+
+  watch(
+    [
+      focusAmbientActive,
+      () => settings.settings.focusSound.sound,
+      () => settings.settings.focusSound.volume,
+      () => settings.settings.soundEnabled
+    ],
+    () => alarm.syncFocusAmbient(focusAmbientActive.value),
+    { flush: 'post' }
+  )
+
   const lastSegmentIndex = ref<number | null>(null)
   const lastTickSecond = ref<number | null>(null)
   const finished = ref(false)
@@ -39,12 +59,14 @@ export function useRunController(run: Ref<Run | undefined>) {
       if (!run.value || !current) {
         lastSegmentIndex.value = null
         finished.value = false
+        alarm.stopFocusAmbient()
         return
       }
 
       if (current.done) {
         if (!finished.value) {
           finished.value = true
+          alarm.stopFocusAmbient()
           alarm.playComplete()
           await notifications.notify('Timer finished', current.segment?.label)
         }

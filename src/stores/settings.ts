@@ -3,7 +3,13 @@ import { computed, ref } from 'vue'
 
 import { getSettings, saveSettings } from '@/db/repos/settingsRepo'
 import { DEFAULT_SETTINGS } from '@/db/schema'
-import type { AppSettings, PomodoroSettings, ThemePreference } from '@/engine/types'
+import type {
+  AlarmSettings,
+  AppSettings,
+  FocusSoundSettings,
+  PomodoroSettings,
+  ThemePreference
+} from '@/engine/types'
 
 const THEME_STORAGE_KEY = 'handy-timers-theme'
 
@@ -53,6 +59,16 @@ export const useSettingsStore = defineStore('settings', () => {
     await persist()
   }
 
+  async function updateAlarm(partial: Partial<AlarmSettings>) {
+    settings.value.alarm = { ...settings.value.alarm, ...partial }
+    await persist()
+  }
+
+  async function updateFocusSound(partial: Partial<FocusSoundSettings>) {
+    settings.value.focusSound = { ...settings.value.focusSound, ...partial }
+    await persist()
+  }
+
   async function incrementCompletedPomodoros(by = 1) {
     settings.value.completedPomodoros += by
     await persist()
@@ -73,6 +89,8 @@ export const useSettingsStore = defineStore('settings', () => {
     setSoundEnabled,
     setVibrateEnabled,
     updatePomodoro,
+    updateAlarm,
+    updateFocusSound,
     incrementCompletedPomodoros,
     resetCompletedPomodoros
   }

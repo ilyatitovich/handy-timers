@@ -84,10 +84,29 @@ export interface Workout {
 
 export type ThemePreference = 'system' | 'light' | 'dark'
 
+export type AlarmSound = 'chime' | 'bell' | 'digital' | 'kitchen'
+
+export interface AlarmSettings {
+  sound: AlarmSound
+  /** 0–100 */
+  volume: number
+  repeat: number
+}
+
+export type FocusSound = 'none' | 'white' | 'rain' | 'brown' | 'ticking'
+
+export interface FocusSoundSettings {
+  sound: FocusSound
+  /** 0–100 */
+  volume: number
+}
+
 export interface AppSettings {
   theme: ThemePreference
   soundEnabled: boolean
   vibrateEnabled: boolean
   pomodoro: PomodoroSettings
+  alarm: AlarmSettings
+  focusSound: FocusSoundSettings
   completedPomodoros: number
 }
