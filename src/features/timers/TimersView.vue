@@ -88,24 +88,12 @@ async function saveTimer() {
       Add Timer
     </button>
 
-    <Sheet :open="showAdd" title="New Timer" @close="closeAdd">
-      <template #header="{ titleId, requestClose }">
-        <div class="nav">
-          <button type="button" class="nav-btn" @click="requestClose()">
-            Cancel
-          </button>
-          <h2 :id="titleId" class="nav-title">New Timer</h2>
-          <button
-            type="button"
-            class="nav-btn accent"
-            :disabled="!canSave"
-            @click="saveTimer"
-          >
-            Save
-          </button>
-        </div>
-      </template>
-
+    <Sheet
+      :open="showAdd"
+      title="New Timer"
+      variant="modal"
+      @close="closeAdd"
+    >
       <ListGroup>
         <label class="field">
           <span class="field-label">Title</span>
@@ -142,6 +130,15 @@ async function saveTimer() {
           />
         </div>
       </ListGroup>
+
+      <button
+        type="button"
+        class="primary"
+        :disabled="!canSave"
+        @click="saveTimer"
+      >
+        Save
+      </button>
     </Sheet>
   </div>
 </template>
@@ -171,40 +168,6 @@ async function saveTimer() {
   border-radius: 50%;
   font-size: 16px;
   line-height: 1;
-}
-
-.nav {
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
-  align-items: center;
-  width: 100%;
-  gap: 8px;
-}
-
-.nav-title {
-  margin: 0;
-  font-size: 17px;
-  font-weight: 600;
-  text-align: center;
-}
-
-.nav-btn {
-  font-size: 17px;
-  font-weight: 400;
-  color: var(--accent);
-}
-
-.nav-btn:first-child {
-  justify-self: start;
-}
-
-.nav-btn:last-child {
-  justify-self: end;
-  font-weight: 600;
-}
-
-.nav-btn:disabled {
-  color: var(--label-tertiary);
 }
 
 .field {
@@ -259,5 +222,19 @@ async function saveTimer() {
 .picker-wrap :deep(.picker) {
   border-radius: 0;
   background: transparent;
+}
+
+.primary {
+  width: 100%;
+  margin: 8px 0 20px;
+  padding: 14px;
+  border-radius: 12px;
+  background: var(--accent);
+  color: #fff;
+  font-weight: 600;
+}
+
+.primary:disabled {
+  opacity: 0.4;
 }
 </style>
