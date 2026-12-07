@@ -38,8 +38,8 @@ const showTabBar = computed(
 <template>
   <div class="app-shell">
     <RouterView v-slot="{ Component, route: viewRoute }">
-      <Transition name="page" mode="out-in">
-        <component :is="Component" :key="viewRoute.path" />
+      <Transition name="page" :duration="200">
+        <component :is="Component" :key="viewRoute.fullPath" />
       </Transition>
     </RouterView>
     <Transition name="fade">

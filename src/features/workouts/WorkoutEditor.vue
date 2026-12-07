@@ -3,6 +3,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 
 import ListGroup from '@/components/ListGroup.vue'
+import Sheet from '@/components/Sheet.vue'
 import { workoutTotalMs } from '@/engine/builders'
 import type { Workout, WorkoutBlock, WorkoutStep } from '@/engine/types'
 import {
@@ -19,19 +20,38 @@ const router = useRouter()
 
 const draft = ref<Workout | null>(null)
 const saving = ref(false)
+const showExerciseSettings = ref(false)
+const exerciseName = ref('Work')
+const exerciseKind = ref<WorkoutStep['kind']>('work')
+const exerciseSeconds = ref(40)
+
+async function loadDraft(id: string) {
+  const found = await workouts.find(id)
+  // Pinia state is deeply reactive; structuredClone(proxy) throws DataCloneError.
+  draft.value = found
+    ? (JSON.parse(JSON.stringify(found)) as Workout)
+    : null
+}
 
 onMounted(async () => {
-  draft.value = structuredClone((await workouts.find(props.id)) ?? null)
+  await loadDraft(props.id)
 })
 
 watch(
   () => props.id,
   async id => {
-    draft.value = structuredClone((await workouts.find(id)) ?? null)
+    await loadDraft(id)
   }
 )
 
 const total = computed(() => (draft.value ? workoutTotalMs(draft.value) : 0))
+
+const canSaveExercise = computed(
+  () =>
+    exerciseName.value.trim().length > 0 &&
+    Number.isFinite(exerciseSeconds.value) &&
+    exerciseSeconds.value > 0
+)
 
 function secondsOf(ms: number) {
   return Math.round(ms / 1000)
@@ -70,10 +90,11 @@ function moveBlock(index: number, delta: number) {
 }
 
 function duplicateBlock(block: WorkoutBlock) {
+  const clone = JSON.parse(JSON.stringify(block)) as WorkoutBlock
   draft.value?.blocks.push({
-    ...structuredClone(block),
+    ...clone,
     id: createId('block'),
-    steps: block.steps.map(step => ({ ...step, id: createId('step') }))
+    steps: clone.steps.map(step => ({ ...step, id: createId('step') }))
   })
 }
 
@@ -83,6 +104,40 @@ function addStep(block: WorkoutBlock, kind: WorkoutStep['kind']) {
 
 function removeStep(block: WorkoutBlock, index: number) {
   block.steps.splice(index, 1)
+}
+
+function openExerciseSettings() {
+  exerciseKind.value = 'work'
+  exerciseName.value = 'Work'
+  exerciseSeconds.value = 40
+  showExerciseSettings.value = true
+}
+
+function closeExerciseSettings() {
+  showExerciseSettings.value = false
+}
+
+function saveExercise() {
+  if (!draft.value || !canSaveExercise.value) return
+  const step: WorkoutStep = {
+    id: createId('step'),
+    name: exerciseName.value.trim(),
+    kind: exerciseKind.value,
+    durationMs: Math.max(1, exerciseSeconds.value) * 1000
+  }
+  const lastBlock = draft.value.blocks[draft.value.blocks.length - 1]
+  if (!lastBlock) {
+    draft.value.blocks.push({
+      id: createId('block'),
+      name: 'Block',
+      rounds: 1,
+      restBetweenRoundsMs: 0,
+      steps: [step]
+    })
+  } else {
+    lastBlock.steps.push(step)
+  }
+  closeExerciseSettings()
 }
 
 async function save() {
@@ -203,8 +258,60 @@ async function save() {
         </div>
       </ListGroup>
 
+      <button type="button" class="add-exercise" @click="openExerciseSettings">
+        <span class="plus" aria-hidden="true">+</span>
+        Add a new exercise
+      </button>
+
       <button type="button" class="add-block" @click="addBlock">Add block</button>
     </template>
+
+    <Sheet
+      :open="showExerciseSettings"
+      title="Exercise"
+      variant="modal"
+      @close="closeExerciseSettings"
+    >
+      <ListGroup>
+        <label class="field">
+          <span class="field-label">Title</span>
+          <input
+            v-model="exerciseName"
+            type="text"
+            maxlength="40"
+            autofocus
+            autocomplete="off"
+            enterkeyhint="next"
+          >
+        </label>
+        <label class="field">
+          <span class="field-label">Type</span>
+          <select v-model="exerciseKind">
+            <option value="work">Work</option>
+            <option value="rest">Rest</option>
+          </select>
+        </label>
+        <label class="field">
+          <span class="field-label">Duration (sec)</span>
+          <input
+            v-model.number="exerciseSeconds"
+            type="number"
+            min="1"
+            max="3600"
+            inputmode="numeric"
+          >
+        </label>
+      </ListGroup>
+
+      <button
+        type="button"
+        class="primary"
+        :disabled="!canSaveExercise"
+        @click="saveExercise"
+      >
+        Add Exercise
+      </button>
+    </Sheet>
   </div>
 </template>
 
@@ -296,12 +403,95 @@ async function save() {
   color: var(--red);
 }
 
+.add-exercise {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  margin-top: 8px;
+  padding: 18px 12px;
+  border: 1.5px dashed var(--separator);
+  border-radius: 10px;
+  color: var(--label-secondary);
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.plus {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+  font-size: 16px;
+  line-height: 1;
+}
+
 .add-block {
   width: 100%;
+  margin-top: 12px;
   padding: 14px;
   border-radius: 12px;
   background: var(--surface);
   color: var(--accent);
   font-weight: 600;
+}
+
+.field {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 11px 16px;
+}
+
+.field:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  left: 16px;
+  right: 0;
+  bottom: 0;
+  height: 1px;
+  background: var(--separator);
+}
+
+.field-label {
+  flex: 0 0 auto;
+  min-width: 7.5rem;
+  color: var(--label);
+  font-size: 17px;
+}
+
+.field input,
+.field select {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  appearance: none;
+  border: 0;
+  outline: none;
+  box-shadow: none;
+  background: transparent;
+  color: var(--label);
+  font-size: 17px;
+  text-align: right;
+}
+
+.primary {
+  width: 100%;
+  margin: 8px 0 20px;
+  padding: 14px;
+  border-radius: 12px;
+  background: var(--accent);
+  color: #fff;
+  font-weight: 600;
+}
+
+.primary:disabled {
+  opacity: 0.4;
 }
 </style>

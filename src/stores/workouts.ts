@@ -35,7 +35,7 @@ export function emptyWorkout(name = 'New workout'): Workout {
     name,
     warmupMs: 0,
     cooldownMs: 0,
-    blocks: [emptyBlock()],
+    blocks: [],
     updatedAt: Date.now()
   }
 }

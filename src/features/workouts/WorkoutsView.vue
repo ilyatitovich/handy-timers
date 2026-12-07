@@ -11,7 +11,7 @@ const router = useRouter()
 
 async function create() {
   const workout = await workouts.create()
-  await router.push({ name: 'workout-edit', params: { id: workout.id } })
+  await router.replace({ name: 'workout-edit', params: { id: workout.id } })
 }
 </script>
 
@@ -27,41 +27,39 @@ async function create() {
     </ListGroup>
 
     <ListGroup v-else title="Yours">
-      <TransitionGroup name="list" tag="div" class="list-group-anim">
-        <article
-          v-for="workout in workouts.workouts"
-          :key="workout.id"
-          class="card-row"
+      <article
+        v-for="workout in workouts.workouts"
+        :key="workout.id"
+        class="card-row"
+      >
+        <button
+          type="button"
+          class="main"
+          @click="router.push({ name: 'workout-play', params: { id: workout.id } })"
         >
+          <span class="name">{{ workout.name }}</span>
+          <span class="meta">
+            {{ workout.blocks.length }} blocks ·
+            {{ formatDuration(workoutTotalMs(workout)) }}
+          </span>
+        </button>
+        <div class="side">
           <button
             type="button"
-            class="main"
-            @click="router.push({ name: 'workout-play', params: { id: workout.id } })"
+            class="link"
+            @click="router.push({ name: 'workout-edit', params: { id: workout.id } })"
           >
-            <span class="name">{{ workout.name }}</span>
-            <span class="meta">
-              {{ workout.blocks.length }} blocks ·
-              {{ formatDuration(workoutTotalMs(workout)) }}
-            </span>
+            Edit
           </button>
-          <div class="side">
-            <button
-              type="button"
-              class="link"
-              @click="router.push({ name: 'workout-edit', params: { id: workout.id } })"
-            >
-              Edit
-            </button>
-            <button
-              type="button"
-              class="danger"
-              @click="workouts.remove(workout.id)"
-            >
-              Delete
-            </button>
-          </div>
-        </article>
-      </TransitionGroup>
+          <button
+            type="button"
+            class="danger"
+            @click="workouts.remove(workout.id)"
+          >
+            Delete
+          </button>
+        </div>
+      </article>
     </ListGroup>
   </div>
 </template>
