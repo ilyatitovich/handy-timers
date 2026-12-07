@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { computed, ref } from 'vue'
+import { computed, ref, shallowRef } from 'vue'
 
 import {
   clearRunsByType,
@@ -29,7 +29,7 @@ import type {
 } from '@/engine/types'
 
 export const useRunsStore = defineStore('runs', () => {
-  const runs = ref<Run[]>([])
+  const runs = shallowRef<Run[]>([])
   const ready = ref(false)
 
   const byId = computed(() => {
