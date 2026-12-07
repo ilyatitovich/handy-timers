@@ -27,39 +27,41 @@ async function create() {
     </ListGroup>
 
     <ListGroup v-else title="Yours">
-      <article
-        v-for="workout in workouts.workouts"
-        :key="workout.id"
-        class="card-row"
-      >
-        <button
-          type="button"
-          class="main"
-          @click="router.push({ name: 'workout-play', params: { id: workout.id } })"
+      <TransitionGroup name="list" tag="div" class="list-group-anim">
+        <article
+          v-for="workout in workouts.workouts"
+          :key="workout.id"
+          class="card-row"
         >
-          <span class="name">{{ workout.name }}</span>
-          <span class="meta">
-            {{ workout.blocks.length }} blocks ·
-            {{ formatDuration(workoutTotalMs(workout)) }}
-          </span>
-        </button>
-        <div class="side">
           <button
             type="button"
-            class="link"
-            @click="router.push({ name: 'workout-edit', params: { id: workout.id } })"
+            class="main"
+            @click="router.push({ name: 'workout-play', params: { id: workout.id } })"
           >
-            Edit
+            <span class="name">{{ workout.name }}</span>
+            <span class="meta">
+              {{ workout.blocks.length }} blocks ·
+              {{ formatDuration(workoutTotalMs(workout)) }}
+            </span>
           </button>
-          <button
-            type="button"
-            class="danger"
-            @click="workouts.remove(workout.id)"
-          >
-            Delete
-          </button>
-        </div>
-      </article>
+          <div class="side">
+            <button
+              type="button"
+              class="link"
+              @click="router.push({ name: 'workout-edit', params: { id: workout.id } })"
+            >
+              Edit
+            </button>
+            <button
+              type="button"
+              class="danger"
+              @click="workouts.remove(workout.id)"
+            >
+              Delete
+            </button>
+          </div>
+        </article>
+      </TransitionGroup>
     </ListGroup>
   </div>
 </template>

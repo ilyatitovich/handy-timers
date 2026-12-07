@@ -17,6 +17,8 @@
   --ring-track: rgba(255, 255, 255, 0.12);
   --tab-bar-bg: rgba(28, 28, 30, 0.92);
   --shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  --motion-fast: 0.2s;
+  --motion-sheet: 0.32s;
 }
 
 [data-theme='light'] {
@@ -37,4 +39,6 @@
   --ring-track: rgba(0, 0, 0, 0.08);
   --tab-bar-bg: rgba(249, 249, 249, 0.94);
   --shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+  --motion-fast: 0.2s;
+  --motion-sheet: 0.32s;
 }

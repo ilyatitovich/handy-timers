@@ -79,12 +79,14 @@ async function saveTimer() {
       title="Saved"
       footer="Multiple timers can run at the same time."
     >
-      <TimerRow
-        v-for="timer in timers.timers"
-        :key="timer.id"
-        :timer="timer"
-        @delete="timers.removeTimer(timer.id)"
-      />
+      <TransitionGroup name="list" tag="div" class="list-group-anim">
+        <TimerRow
+          v-for="timer in timers.timers"
+          :key="timer.id"
+          :timer="timer"
+          @delete="timers.removeTimer(timer.id)"
+        />
+      </TransitionGroup>
     </ListGroup>
 
     <Sheet :open="showAdd" title="New Timer" @close="closeAdd">

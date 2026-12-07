@@ -10,16 +10,18 @@ function close() {
 </script>
 
 <template>
-  <div v-if="offlineReady || needRefresh" class="toast" role="alert">
-    <p v-if="offlineReady">Ready to work offline.</p>
-    <p v-else>Update available.</p>
-    <div class="actions">
-      <button v-if="needRefresh" type="button" @click="updateServiceWorker()">
-        Reload
-      </button>
-      <button type="button" @click="close">Close</button>
+  <Transition name="fade">
+    <div v-if="offlineReady || needRefresh" class="toast" role="alert">
+      <p v-if="offlineReady">Ready to work offline.</p>
+      <p v-else>Update available.</p>
+      <div class="actions">
+        <button v-if="needRefresh" type="button" @click="updateServiceWorker()">
+          Reload
+        </button>
+        <button type="button" @click="close">Close</button>
+      </div>
     </div>
-  </div>
+  </Transition>
 </template>
 
 <style scoped>

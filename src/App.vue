@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted } from 'vue'
+import { computed, onMounted } from 'vue'
 import { RouterView, useRoute } from 'vue-router'
 
 import ReloadPrompt from '@/components/ReloadPrompt.vue'
@@ -30,13 +30,21 @@ onMounted(async () => {
   ])
 })
 
-const hideTabBar = () => route.name === 'workout-play' || route.name === 'workout-edit'
+const showTabBar = computed(
+  () => route.name !== 'workout-play' && route.name !== 'workout-edit'
+)
 </script>
 
 <template>
   <div class="app-shell">
-    <RouterView />
-    <TabBar v-if="!hideTabBar()" />
+    <RouterView v-slot="{ Component, route: viewRoute }">
+      <Transition name="page" mode="out-in">
+        <component :is="Component" :key="viewRoute.path" />
+      </Transition>
+    </RouterView>
+    <Transition name="fade">
+      <TabBar v-if="showTabBar" />
+    </Transition>
     <ReloadPrompt />
   </div>
 </template>

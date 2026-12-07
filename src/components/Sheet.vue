@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { useId, ref, watch } from 'vue'
 
+import { closeTopLayer } from '@/utils/transition'
+
 const props = withDefaults(
   defineProps<{ open: boolean; title?: string; variant?: 'sheet' | 'modal' }>(),
   { title: undefined, variant: 'sheet' }
@@ -9,23 +11,43 @@ const emit = defineEmits<{ close: [] }>()
 
 const dialog = ref<HTMLDialogElement | null>(null)
 const titleId = useId()
+let closing = false
 
 watch(
   () => props.open,
-  value => {
+  async value => {
     const el = dialog.value
     if (!el) return
-    if (value && !el.open) el.showModal()
-    if (!value && el.open) el.close()
+
+    if (value) {
+      el.removeAttribute('data-closing')
+      closing = false
+      if (!el.open) el.showModal()
+      return
+    }
+
+    if (el.open) await requestClose()
   }
 )
 
-function requestClose() {
-  dialog.value?.close()
+async function requestClose() {
+  const el = dialog.value
+  if (!el?.open || closing) return
+  closing = true
+  try {
+    await closeTopLayer(el)
+  } finally {
+    closing = false
+  }
 }
 
 function onClose() {
   emit('close')
+}
+
+function onCancel(event: Event) {
+  event.preventDefault()
+  void requestClose()
 }
 </script>
 
@@ -41,6 +63,7 @@ function onClose() {
     :aria-labelledby="title ? titleId : undefined"
     closedby="any"
     @close="onClose"
+    @cancel="onCancel"
     @click.self="requestClose"
   >
     <div class="panel" @click.stop>
@@ -91,7 +114,6 @@ function onClose() {
 }
 
 .sheet::backdrop {
-  background: rgba(0, 0, 0, 0.45);
   overflow: hidden;
   overscroll-behavior: contain;
 }
@@ -185,5 +207,91 @@ function onClose() {
 
 .modal .body {
   padding: 0 20px;
+}
+</style>
+
+<!-- Unscoped: @starting-style must stay top-level for reliable entry transitions. -->
+<style>
+dialog.sheet {
+  transition-property: display, overlay;
+  transition-duration: var(--motion-sheet);
+  transition-timing-function: ease-out;
+  transition-behavior: allow-discrete;
+}
+
+dialog.sheet::backdrop {
+  background-color: transparent;
+  transition-property: background-color, display, overlay;
+  transition-duration: var(--motion-sheet);
+  transition-timing-function: ease-out;
+  transition-behavior: allow-discrete;
+}
+
+dialog.sheet .panel {
+  translate: 0 100%;
+  transition: translate var(--motion-sheet) ease-out;
+}
+
+dialog.sheet.modal .panel {
+  translate: 0 12px;
+  scale: 0.96;
+  opacity: 0;
+  transition:
+    translate var(--motion-sheet) ease-out,
+    scale var(--motion-sheet) ease-out,
+    opacity var(--motion-sheet) ease-out;
+}
+
+:is(dialog.sheet[open]):where(:not([data-closing]))::backdrop {
+  background-color: rgba(0, 0, 0, 0.45);
+
+  @starting-style {
+    background-color: transparent;
+  }
+}
+
+:is(dialog.sheet[open]):where(:not([data-closing])) .panel {
+  translate: 0 0;
+
+  @starting-style {
+    translate: 0 100%;
+  }
+}
+
+:is(dialog.sheet.modal[open]):where(:not([data-closing])) .panel {
+  translate: 0 0;
+  scale: 1;
+  opacity: 1;
+
+  @starting-style {
+    translate: 0 12px;
+    scale: 0.96;
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  dialog.sheet,
+  dialog.sheet::backdrop,
+  dialog.sheet .panel {
+    transition-duration: 0.1s;
+  }
+
+  dialog.sheet .panel,
+  dialog.sheet.modal .panel {
+    translate: none;
+    scale: none;
+  }
+
+  :is(dialog.sheet[open]):where(:not([data-closing])) .panel,
+  :is(dialog.sheet.modal[open]):where(:not([data-closing])) .panel {
+    translate: none;
+    scale: none;
+
+    @starting-style {
+      translate: none;
+      scale: none;
+    }
+  }
 }
 </style>
