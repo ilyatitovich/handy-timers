@@ -39,13 +39,15 @@ function onClose() {
 
 <style scoped>
 .sheet {
+  position: fixed;
+  inset: 0;
   margin: 0;
   padding: 0;
   border: 0;
-  max-width: 430px;
   width: 100%;
   height: 100%;
-  max-height: 100%;
+  max-width: none;
+  max-height: none;
   background: transparent;
   color: inherit;
 }
@@ -56,10 +58,10 @@ function onClose() {
 
 .panel {
   position: absolute;
-  left: 50%;
-  bottom: 0;
-  transform: translateX(-50%);
-  width: min(100%, 430px);
+  inset: auto 0 0;
+  margin-inline: auto;
+  width: 100%;
+  max-width: 430px;
   max-height: 88%;
   overflow: auto;
   background: var(--bg);
