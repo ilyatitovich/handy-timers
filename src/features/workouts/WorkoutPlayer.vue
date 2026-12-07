@@ -23,9 +23,9 @@ onMounted(async () => {
 })
 
 const run = computed(
-  () => runs.activeRunFor('workout', props.id) ?? runs.activeRunFor('workout')
+  () => runs.runFor('workout', props.id) ?? runs.runFor('workout')
 )
-const { snap, startGesture, pause, resume, skip, previous, end } =
+const { snap, startGesture, pause, resume, skip, previous, end, dismiss } =
   useRunController(run)
 
 const ringProgress = computed(() => {
@@ -56,6 +56,10 @@ async function start() {
 async function stop() {
   await end()
   await router.push({ name: 'workouts' })
+}
+
+async function stopAlarm() {
+  await dismiss()
 }
 </script>
 
@@ -107,7 +111,13 @@ async function stop() {
       />
 
       <CircleButton
-        v-if="!run || snap?.done"
+        v-if="snap?.done"
+        label="Stop"
+        variant="stop"
+        @click="stopAlarm"
+      />
+      <CircleButton
+        v-else-if="!run"
         label="Start"
         variant="start"
         :disabled="!workout"

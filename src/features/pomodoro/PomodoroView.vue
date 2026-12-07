@@ -22,8 +22,9 @@ const notifications = useNotifications()
 
 const showSettings = ref(false)
 
-const run = computed(() => runs.activeRunFor('pomodoro'))
-const { snap, startGesture, pause, resume, skip, end } = useRunController(run)
+const run = computed(() => runs.runFor('pomodoro'))
+const { snap, startGesture, pause, resume, skip, end, dismiss } =
+  useRunController(run)
 
 const ringProgress = computed(() => {
   if (!snap.value?.segment) return 0
@@ -65,6 +66,10 @@ async function onEnd() {
   }
   await end()
 }
+
+async function onStopAlarm() {
+  await dismiss()
+}
 </script>
 
 <template>
@@ -104,7 +109,13 @@ async function onEnd() {
       <span v-else class="spacer" />
 
       <CircleButton
-        v-if="!run || snap?.done"
+        v-if="snap?.done"
+        label="Stop"
+        variant="stop"
+        @click="onStopAlarm"
+      />
+      <CircleButton
+        v-else-if="!run"
         label="Start"
         variant="start"
         @click="start"

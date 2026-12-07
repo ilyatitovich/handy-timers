@@ -62,6 +62,7 @@ export function useRunController(run: Ref<Run | undefined>) {
         lastSegmentIndex.value = null
         finished.value = false
         alarm.stopFocusAmbient()
+        alarm.stopAlarm()
         return
       }
 
@@ -73,6 +74,12 @@ export function useRunController(run: Ref<Run | undefined>) {
           await notifications.notify('Timer finished', current.segment?.label)
         }
         return
+      }
+
+      // Resumed or replaced before dismiss — silence any leftover ring.
+      if (finished.value) {
+        finished.value = false
+        alarm.stopAlarm()
       }
 
       if (
@@ -115,13 +122,27 @@ export function useRunController(run: Ref<Run | undefined>) {
   )
 
   async function startGesture() {
+    alarm.stopAlarm()
     await alarm.unlockAudio()
     await notifications.requestPermission()
+  }
+
+  async function end() {
+    alarm.stopAlarm()
+    if (run.value) await runs.end(run.value.id)
+  }
+
+  /** Stops a finished alarm and clears the run. */
+  async function dismiss() {
+    alarm.stopAlarm()
+    finished.value = false
+    if (run.value) await runs.end(run.value.id)
   }
 
   return {
     now,
     snap,
+    isRinging: alarm.isRinging,
     startGesture,
     pause: () => run.value && runs.pause(run.value.id),
     resume: async () => {
@@ -130,6 +151,7 @@ export function useRunController(run: Ref<Run | undefined>) {
     },
     skip: () => run.value && runs.skip(run.value.id),
     previous: () => run.value && runs.previous(run.value.id),
-    end: () => run.value && runs.end(run.value.id)
+    end,
+    dismiss
   }
 }

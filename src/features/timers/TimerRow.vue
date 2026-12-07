@@ -11,21 +11,27 @@ const props = defineProps<{ timer: FreeTimer }>()
 const emit = defineEmits<{ delete: [] }>()
 
 const runs = useRunsStore()
-const run = computed(() => runs.activeRunFor('timer', props.timer.id))
-const { snap, startGesture, pause, resume, end } = useRunController(run)
+const run = computed(() => runs.runFor('timer', props.timer.id))
+const { snap, startGesture, pause, resume, end, dismiss } = useRunController(run)
 
 const swipe = ref<HTMLElement | null>(null)
 const actionsOpen = ref(false)
-const idle = computed(() => !run.value || Boolean(snap.value?.done))
+const finished = computed(() => Boolean(snap.value?.done))
+const idle = computed(() => !run.value || finished.value)
 
 const remaining = computed(() => {
-  if (snap.value && !snap.value.done) return snap.value.segmentRemainingMs
-  return props.timer.durationMs
+  if (!snap.value) return props.timer.durationMs
+  if (snap.value.done) return 0
+  return snap.value.segmentRemainingMs
 })
 
 async function start() {
   await startGesture()
   await runs.startTimer(props.timer)
+}
+
+async function stopAlarm() {
+  await dismiss()
 }
 
 function setActionTabIndexes(open: boolean) {
@@ -91,7 +97,10 @@ function remove() {
       </div>
 
       <div class="controls">
-        <template v-if="idle">
+        <template v-if="finished">
+          <CircleButton label="Stop" variant="stop" @click="stopAlarm" />
+        </template>
+        <template v-else-if="idle">
           <button
             type="button"
             class="more"

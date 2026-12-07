@@ -64,12 +64,24 @@ export const useRunsStore = defineStore('runs', () => {
     return runs.value.filter(r => r.source.type === type)
   }
 
-  function activeRunFor(type: RunSourceType, refId?: string) {
-    return runs.value.find(
+  function runsMatching(type: RunSourceType, refId?: string) {
+    return runs.value.filter(
       r =>
         r.source.type === type &&
-        (refId === undefined || r.source.refId === refId) &&
-        !snapshot(r, Date.now()).done
+        (refId === undefined || r.source.refId === refId)
+    )
+  }
+
+  function activeRunFor(type: RunSourceType, refId?: string) {
+    return runsMatching(type, refId).find(r => !snapshot(r, Date.now()).done)
+  }
+
+  /** Latest run for a source, including finished ones awaiting dismiss. */
+  function runFor(type: RunSourceType, refId?: string) {
+    const matches = runsMatching(type, refId)
+    if (!matches.length) return undefined
+    return matches.reduce((best, r) =>
+      r.startedAt >= best.startedAt ? r : best
     )
   }
 
@@ -140,6 +152,7 @@ export const useRunsStore = defineStore('runs', () => {
     remove,
     runsOf,
     activeRunFor,
+    runFor,
     startPomodoro,
     startTimer,
     startWorkout,

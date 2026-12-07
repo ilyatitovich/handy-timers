@@ -1,7 +1,13 @@
+import { readonly, ref } from 'vue'
+
 import type { AlarmSound, FocusSound } from '@/engine/types'
 import { useSettingsStore } from '@/stores/settings'
 
 let audioCtx: AudioContext | null = null
+let ringTimer: ReturnType<typeof setTimeout> | null = null
+const ringing = ref(false)
+
+const RING_GAP_MS = 400
 
 function getContext(): AudioContext | null {
   if (typeof window === 'undefined') return null
@@ -251,10 +257,37 @@ export function useAlarm() {
     }
   }
 
-  function playAlarm() {
+  function playAlarm(repeat = settings.settings.alarm.repeat) {
     if (!settings.settings.soundEnabled) return
-    const { sound, volume, repeat } = settings.settings.alarm
-    playPattern(sound, volume, repeat)
+    const { sound, volume } = settings.settings.alarm
+    playPattern(sound, volume, Math.max(1, repeat))
+  }
+
+  function stopAlarm() {
+    if (ringTimer !== null) {
+      clearTimeout(ringTimer)
+      ringTimer = null
+    }
+    ringing.value = false
+    if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
+      navigator.vibrate(0)
+    }
+  }
+
+  /** Keeps sounding until stopAlarm() — used when a run finishes. */
+  function startRinging() {
+    stopAlarm()
+    ringing.value = true
+
+    const tick = () => {
+      if (!ringing.value) return
+      const { sound, volume } = settings.settings.alarm
+      if (settings.settings.soundEnabled) playPattern(sound, volume, 1)
+      vibrate([250, 100, 250, 100, 400])
+      const cycleMs = PATTERNS[sound].length * 1000 + RING_GAP_MS
+      ringTimer = setTimeout(tick, cycleMs)
+    }
+    tick()
   }
 
   function playTick() {
@@ -271,8 +304,7 @@ export function useAlarm() {
   }
 
   function playComplete() {
-    playAlarm()
-    vibrate([250, 100, 250, 100, 400])
+    startRinging()
   }
 
   /** Plays once, even if sound is turned off app-wide. Pass overrides to preview before store updates settle. */
@@ -323,6 +355,9 @@ export function useAlarm() {
     playTick,
     playSegmentEnd,
     playComplete,
+    startRinging,
+    stopAlarm,
+    isRinging: readonly(ringing),
     previewAlarm,
     setFocusAmbient,
     syncFocusAmbient,
