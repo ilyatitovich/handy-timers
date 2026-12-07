@@ -2,32 +2,46 @@
 import { computed, ref } from 'vue'
 
 import TimerRow from './TimerRow.vue'
-import CircleButton from '@/components/CircleButton.vue'
 import ListGroup from '@/components/ListGroup.vue'
 import Sheet from '@/components/Sheet.vue'
 import WheelPicker from '@/components/WheelPicker.vue'
-import { useAlarm } from '@/composables/useAlarm'
-import { useNotifications } from '@/composables/useNotifications'
-import { useRunsStore } from '@/stores/runs'
 import { useTimersStore } from '@/stores/timers'
-import { msFromParts, partsFromMs } from '@/utils/format'
+import { msFromParts } from '@/utils/format'
 
 const timers = useTimersStore()
-const runs = useRunsStore()
-const alarm = useAlarm()
-const notifications = useNotifications()
 
+const showAdd = ref(false)
 const hours = ref(0)
 const minutes = ref(5)
 const seconds = ref(0)
-const name = ref('')
-const showSave = ref(false)
+const title = ref('')
+const description = ref('')
 
 const durationMs = computed(() =>
   msFromParts(hours.value, minutes.value, seconds.value)
 )
 
-const canStart = computed(() => durationMs.value > 0)
+const canSave = computed(
+  () => durationMs.value > 0 && title.value.trim().length > 0
+)
+
+function resetDraft() {
+  hours.value = 0
+  minutes.value = 5
+  seconds.value = 0
+  title.value = ''
+  description.value = ''
+}
+
+function openAdd() {
+  resetDraft()
+  showAdd.value = true
+}
+
+function closeAdd() {
+  showAdd.value = false
+  resetDraft()
+}
 
 function onPickerChange(value: {
   hours: number
@@ -39,33 +53,14 @@ function onPickerChange(value: {
   seconds.value = value.seconds
 }
 
-async function startQuick() {
-  if (!canStart.value) return
-  await alarm.unlockAudio()
-  await notifications.requestPermission()
-  const timer = await timers.addTimer({
-    name: name.value.trim() || formatQuickName(),
-    durationMs: durationMs.value
-  })
-  await runs.startTimer(timer)
-  name.value = ''
-}
-
-function formatQuickName() {
-  const p = partsFromMs(durationMs.value)
-  if (p.hours) return `${p.hours}h ${p.minutes}m`
-  if (p.minutes) return `${p.minutes} min`
-  return `${p.seconds} sec`
-}
-
-async function savePreset() {
-  if (!canStart.value) return
+async function saveTimer() {
+  if (!canSave.value) return
   await timers.addTimer({
-    name: name.value.trim() || formatQuickName(),
+    name: title.value.trim(),
+    description: description.value.trim() || undefined,
     durationMs: durationMs.value
   })
-  showSave.value = false
-  name.value = ''
+  closeAdd()
 }
 </script>
 
@@ -73,25 +68,11 @@ async function savePreset() {
   <div class="page">
     <h1 class="page-title">Timers</h1>
 
-    <WheelPicker
-      :hours="hours"
-      :minutes="minutes"
-      :seconds="seconds"
-      @change="onPickerChange"
-    />
-
-    <div class="quick-actions">
-      <button type="button" class="link" @click="showSave = true">
-        Save
+    <ListGroup>
+      <button type="button" class="add-row" @click="openAdd">
+        Add timer
       </button>
-      <CircleButton
-        label="Start"
-        variant="start"
-        :disabled="!canStart"
-        @click="startQuick"
-      />
-      <span class="ghost" />
-    </div>
+    </ListGroup>
 
     <ListGroup
       v-if="timers.timers.length"
@@ -106,77 +87,113 @@ async function savePreset() {
       />
     </ListGroup>
 
-    <Sheet :open="showSave" title="Save timer" @close="showSave = false">
-      <label class="name-field">
-        <span>Name</span>
-        <input
-          v-model="name"
-          type="text"
-          placeholder="Pasta, laundry…"
-          maxlength="40"
-        >
-      </label>
+    <Sheet :open="showAdd" title="New Timer" @close="closeAdd">
+      <ListGroup>
+        <label class="field">
+          <span class="field-label">Title</span>
+          <input
+            v-model="title"
+            type="text"
+            placeholder="Pasta, laundry…"
+            maxlength="40"
+            autofocus
+            autocomplete="off"
+          >
+        </label>
+        <label class="field">
+          <span class="field-label">Description</span>
+          <input
+            v-model="description"
+            type="text"
+            placeholder="Optional"
+            maxlength="120"
+            autocomplete="off"
+          >
+        </label>
+      </ListGroup>
+
+      <WheelPicker
+        :hours="hours"
+        :minutes="minutes"
+        :seconds="seconds"
+        @change="onPickerChange"
+      />
+
       <button
         type="button"
-        class="primary"
-        :disabled="!canStart"
-        @click="savePreset"
+        class="save"
+        :disabled="!canSave"
+        @click="saveTimer"
       >
-        Save preset
+        Save
       </button>
     </Sheet>
   </div>
 </template>
 
 <style scoped>
-.quick-actions {
+.add-row {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  margin: 24px 0 32px;
-  padding: 0 8px;
-}
-
-.link,
-.ghost {
-  width: 72px;
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 16px;
   color: var(--accent);
   font-size: 17px;
   font-weight: 500;
+  text-align: left;
 }
 
-.ghost {
-  visibility: hidden;
+.add-row:active {
+  background: var(--fill);
 }
 
-.name-field {
+.field {
   display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-bottom: 16px;
-  color: var(--label-secondary);
-  font-size: 13px;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--separator);
 }
 
-.name-field input {
-  padding: 12px 14px;
-  border-radius: 12px;
-  border: 1px solid var(--separator);
-  background: var(--surface);
-  color: var(--label);
+.field:last-child {
+  border-bottom: 0;
+}
+
+.field-label {
+  flex: 0 0 auto;
+  width: 6.5rem;
   font-size: 17px;
 }
 
-.primary {
+.field input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--label);
+  font-size: 17px;
+  text-align: right;
+}
+
+.field input::placeholder {
+  color: var(--label-tertiary);
+}
+
+.save {
+  display: block;
   width: 100%;
+  margin-top: 24px;
   padding: 14px;
   border-radius: 12px;
   background: var(--accent);
   color: #000;
+  font-size: 17px;
   font-weight: 600;
 }
 
-.primary:disabled {
+.save:disabled {
   opacity: 0.4;
 }
 </style>

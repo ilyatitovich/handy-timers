@@ -20,12 +20,15 @@ export const useTimersStore = defineStore('timers', () => {
 
   async function addTimer(input: {
     name: string
+    description?: string
     durationMs: number
     color?: string
   }) {
+    const description = input.description?.trim()
     const timer: FreeTimer = {
       id: createId('timer'),
       name: input.name,
+      description: description || undefined,
       durationMs: input.durationMs,
       color: input.color,
       createdAt: Date.now()
@@ -35,7 +38,10 @@ export const useTimersStore = defineStore('timers', () => {
     return timer
   }
 
-  async function updateTimer(id: string, patch: Partial<Pick<FreeTimer, 'name' | 'durationMs' | 'color'>>) {
+  async function updateTimer(
+    id: string,
+    patch: Partial<Pick<FreeTimer, 'name' | 'description' | 'durationMs' | 'color'>>
+  ) {
     const existing = timers.value.find(t => t.id === id)
     if (!existing) return
     const next = { ...existing, ...patch }

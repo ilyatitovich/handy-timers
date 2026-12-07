@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { useId, ref, watch } from 'vue'
 
 const props = withDefaults(
   defineProps<{ open: boolean; title?: string; variant?: 'sheet' | 'modal' }>(),
@@ -8,6 +8,7 @@ const props = withDefaults(
 const emit = defineEmits<{ close: [] }>()
 
 const dialog = ref<HTMLDialogElement | null>(null)
+const titleId = useId()
 
 watch(
   () => props.open,
@@ -19,35 +20,47 @@ watch(
   }
 )
 
+function requestClose() {
+  dialog.value?.close()
+}
+
 function onClose() {
   emit('close')
 }
 </script>
 
 <template>
+  <!--
+    Full-bleed transparent dialog: backdrop light-dismiss uses click.self,
+    because closedby="any" only hits the ::backdrop (behind this full-size dialog).
+  -->
   <dialog
     ref="dialog"
     class="sheet"
     :class="variant"
+    :aria-labelledby="title ? titleId : undefined"
+    closedby="any"
     @close="onClose"
-    @click.self="onClose"
+    @click.self="requestClose"
   >
     <div class="panel" @click.stop>
       <header v-if="title || $slots.header" class="header">
         <slot name="header">
-          <h2>{{ title }}</h2>
+          <h2 :id="titleId">{{ title }}</h2>
           <button
             v-if="variant === 'modal'"
             type="button"
             class="close"
             aria-label="Close"
-            @click="onClose"
+            @click="requestClose"
           >
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path d="M6 6l12 12M18 6L6 18" />
             </svg>
           </button>
-          <button v-else type="button" class="done" @click="onClose">Done</button>
+          <button v-else type="button" class="done" @click="requestClose">
+            Done
+          </button>
         </slot>
       </header>
       <div class="body">
@@ -70,10 +83,13 @@ function onClose() {
   max-height: none;
   background: transparent;
   color: inherit;
+  overscroll-behavior: contain;
 }
 
 .sheet::backdrop {
   background: rgba(0, 0, 0, 0.45);
+  overflow: hidden;
+  overscroll-behavior: contain;
 }
 
 .panel {

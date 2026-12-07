@@ -29,6 +29,7 @@ async function start() {
   <article class="row">
     <div class="info">
       <h3>{{ timer.name }}</h3>
+      <p v-if="timer.description" class="description">{{ timer.description }}</p>
       <p class="time time-display">{{ formatDuration(remaining) }}</p>
     </div>
     <div class="actions">
@@ -78,6 +79,13 @@ async function start() {
   margin: 0 0 4px;
   font-size: 17px;
   font-weight: 600;
+}
+
+.description {
+  margin: 0 0 6px;
+  color: var(--label-secondary);
+  font-size: 13px;
+  line-height: 1.3;
 }
 
 .time {

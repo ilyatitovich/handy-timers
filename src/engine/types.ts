@@ -53,6 +53,8 @@ export interface PomodoroSettings {
 export interface FreeTimer {
   id: string
   name: string
+  /** Optional note shown under the title. */
+  description?: string
   durationMs: number
   color?: string
   createdAt: number
