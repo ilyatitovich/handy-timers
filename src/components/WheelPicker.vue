@@ -63,29 +63,38 @@ watch(
 <template>
   <div class="picker" role="group" aria-label="Duration">
     <div class="highlight" aria-hidden="true" />
-    <div ref="hourRef" class="col" @scroll="onScroll">
-      <div class="spacer" />
-      <div v-for="n in options(24)" :key="`h${n}`" class="item">{{ n }}</div>
-      <div class="spacer" />
-    </div>
-    <div ref="minuteRef" class="col" @scroll="onScroll">
-      <div class="spacer" />
-      <div v-for="n in options(60)" :key="`m${n}`" class="item">
-        {{ String(n).padStart(2, '0') }}
+
+    <div class="col-wrap">
+      <div ref="hourRef" class="col" @scroll="onScroll">
+        <div class="spacer" />
+        <div v-for="n in options(24)" :key="`h${n}`" class="item">
+          <span class="value">{{ n }}</span>
+        </div>
+        <div class="spacer" />
       </div>
-      <div class="spacer" />
+      <span class="unit" aria-hidden="true">hr</span>
     </div>
-    <div ref="secondRef" class="col" @scroll="onScroll">
-      <div class="spacer" />
-      <div v-for="n in options(60)" :key="`s${n}`" class="item">
-        {{ String(n).padStart(2, '0') }}
+
+    <div class="col-wrap">
+      <div ref="minuteRef" class="col" @scroll="onScroll">
+        <div class="spacer" />
+        <div v-for="n in options(60)" :key="`m${n}`" class="item">
+          <span class="value">{{ String(n).padStart(2, '0') }}</span>
+        </div>
+        <div class="spacer" />
       </div>
-      <div class="spacer" />
+      <span class="unit" aria-hidden="true">min</span>
     </div>
-    <div class="labels" aria-hidden="true">
-      <span>hr</span>
-      <span>min</span>
-      <span>sec</span>
+
+    <div class="col-wrap">
+      <div ref="secondRef" class="col" @scroll="onScroll">
+        <div class="spacer" />
+        <div v-for="n in options(60)" :key="`s${n}`" class="item">
+          <span class="value">{{ String(n).padStart(2, '0') }}</span>
+        </div>
+        <div class="spacer" />
+      </div>
+      <span class="unit" aria-hidden="true">sec</span>
     </div>
   </div>
 </template>
@@ -115,13 +124,22 @@ watch(
   z-index: 0;
 }
 
-.col {
+.col-wrap {
   position: relative;
   z-index: 1;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
+}
+
+.col {
+  height: 100%;
   overflow-y: auto;
+  overscroll-behavior: contain;
   scroll-snap-type: y mandatory;
   scrollbar-width: none;
-  text-align: center;
+  touch-action: pan-y;
 }
 
 .col::-webkit-scrollbar {
@@ -132,8 +150,9 @@ watch(
 .spacer {
   height: 40px;
   scroll-snap-align: center;
-  display: grid;
-  place-items: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   font-size: 22px;
   font-variant-numeric: tabular-nums;
 }
@@ -142,20 +161,24 @@ watch(
   height: 80px;
 }
 
-.labels {
-  pointer-events: none;
-  position: absolute;
-  inset: 0;
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  align-items: center;
-  z-index: 2;
-  color: var(--label-secondary);
-  font-size: 12px;
-  font-weight: 600;
+.value {
+  display: inline-block;
+  min-width: 2ch;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
 }
 
-.labels span {
-  padding-left: 58%;
+.unit {
+  pointer-events: none;
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  /* Sit just past the right edge of the 2ch value box, plus a small gap. */
+  margin-left: calc(1ch + 6px);
+  translate: 0 -50%;
+  color: var(--label-secondary);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
 }
 </style>

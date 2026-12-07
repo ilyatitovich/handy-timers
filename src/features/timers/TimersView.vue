@@ -88,6 +88,23 @@ async function saveTimer() {
     </ListGroup>
 
     <Sheet :open="showAdd" title="New Timer" @close="closeAdd">
+      <template #header="{ titleId, requestClose }">
+        <div class="nav">
+          <button type="button" class="nav-btn" @click="requestClose()">
+            Cancel
+          </button>
+          <h2 :id="titleId" class="nav-title">New Timer</h2>
+          <button
+            type="button"
+            class="nav-btn accent"
+            :disabled="!canSave"
+            @click="saveTimer"
+          >
+            Save
+          </button>
+        </div>
+      </template>
+
       <ListGroup>
         <label class="field">
           <span class="field-label">Title</span>
@@ -98,6 +115,7 @@ async function saveTimer() {
             maxlength="40"
             autofocus
             autocomplete="off"
+            enterkeyhint="next"
           >
         </label>
         <label class="field">
@@ -108,25 +126,21 @@ async function saveTimer() {
             placeholder="Optional"
             maxlength="120"
             autocomplete="off"
+            enterkeyhint="done"
           >
         </label>
       </ListGroup>
 
-      <WheelPicker
-        :hours="hours"
-        :minutes="minutes"
-        :seconds="seconds"
-        @change="onPickerChange"
-      />
-
-      <button
-        type="button"
-        class="save"
-        :disabled="!canSave"
-        @click="saveTimer"
-      >
-        Save
-      </button>
+      <ListGroup title="Duration">
+        <div class="picker-wrap">
+          <WheelPicker
+            :hours="hours"
+            :minutes="minutes"
+            :seconds="seconds"
+            @change="onPickerChange"
+          />
+        </div>
+      </ListGroup>
     </Sheet>
   </div>
 </template>
@@ -136,11 +150,11 @@ async function saveTimer() {
   display: flex;
   align-items: center;
   width: 100%;
-  min-height: 48px;
-  padding: 10px 16px;
+  min-height: 44px;
+  padding: 11px 16px;
   color: var(--accent);
   font-size: 17px;
-  font-weight: 500;
+  font-weight: 400;
   text-align: left;
 }
 
@@ -148,29 +162,75 @@ async function saveTimer() {
   background: var(--fill);
 }
 
+.nav {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  width: 100%;
+  gap: 8px;
+}
+
+.nav-title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.nav-btn {
+  font-size: 17px;
+  font-weight: 400;
+  color: var(--accent);
+}
+
+.nav-btn:first-child {
+  justify-self: start;
+}
+
+.nav-btn:last-child {
+  justify-self: end;
+  font-weight: 600;
+}
+
+.nav-btn:disabled {
+  color: var(--label-tertiary);
+}
+
 .field {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 12px;
-  min-height: 48px;
-  padding: 10px 16px;
-  border-bottom: 1px solid var(--separator);
+  min-height: 44px;
+  padding: 11px 16px;
 }
 
-.field:last-child {
-  border-bottom: 0;
+.field:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  left: 16px;
+  right: 0;
+  bottom: 0;
+  height: 1px;
+  background: var(--separator);
 }
 
 .field-label {
   flex: 0 0 auto;
-  width: 6.5rem;
+  min-width: 6.75rem;
+  color: var(--label);
   font-size: 17px;
 }
 
 .field input {
   flex: 1;
   min-width: 0;
+  margin: 0;
+  padding: 0;
+  appearance: none;
   border: 0;
+  outline: none;
+  box-shadow: none;
   background: transparent;
   color: var(--label);
   font-size: 17px;
@@ -181,19 +241,12 @@ async function saveTimer() {
   color: var(--label-tertiary);
 }
 
-.save {
-  display: block;
-  width: 100%;
-  margin-top: 24px;
-  padding: 14px;
-  border-radius: 12px;
-  background: var(--accent);
-  color: #000;
-  font-size: 17px;
-  font-weight: 600;
+.picker-wrap {
+  margin: -1px;
 }
 
-.save:disabled {
-  opacity: 0.4;
+.picker-wrap :deep(.picker) {
+  border-radius: 0;
+  background: transparent;
 }
 </style>

@@ -45,7 +45,11 @@ function onClose() {
   >
     <div class="panel" @click.stop>
       <header v-if="title || $slots.header" class="header">
-        <slot name="header">
+        <slot
+          name="header"
+          :title-id="titleId"
+          :request-close="requestClose"
+        >
           <h2 :id="titleId">{{ title }}</h2>
           <button
             v-if="variant === 'modal'"
