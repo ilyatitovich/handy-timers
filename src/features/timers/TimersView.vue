@@ -68,12 +68,6 @@ async function saveTimer() {
   <div class="page">
     <h1 class="page-title">Timers</h1>
 
-    <ListGroup>
-      <button type="button" class="add-row" @click="openAdd">
-        Add timer
-      </button>
-    </ListGroup>
-
     <ListGroup
       v-if="timers.timers.length"
       title="Saved"
@@ -88,6 +82,11 @@ async function saveTimer() {
         />
       </TransitionGroup>
     </ListGroup>
+
+    <button type="button" class="add" @click="openAdd">
+      <span class="plus" aria-hidden="true">+</span>
+      Add Timer
+    </button>
 
     <Sheet :open="showAdd" title="New Timer" @close="closeAdd">
       <template #header="{ titleId, requestClose }">
@@ -148,20 +147,30 @@ async function saveTimer() {
 </template>
 
 <style scoped>
-.add-row {
+.add {
   display: flex;
   align-items: center;
+  justify-content: center;
+  gap: 8px;
   width: 100%;
-  min-height: 44px;
-  padding: 11px 16px;
-  color: var(--accent);
-  font-size: 17px;
-  font-weight: 400;
-  text-align: left;
+  margin-top: 12px;
+  padding: 18px 12px;
+  border: 1.5px dashed var(--separator);
+  border-radius: 10px;
+  color: var(--label-secondary);
+  font-size: 16px;
+  font-weight: 600;
 }
 
-.add-row:active {
-  background: var(--fill);
+.plus {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+  font-size: 16px;
+  line-height: 1;
 }
 
 .nav {
