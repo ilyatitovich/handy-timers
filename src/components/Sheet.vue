@@ -108,6 +108,7 @@ function onCancel(event: Event) {
   height: 100%;
   max-width: none;
   max-height: none;
+  overflow: hidden;
   background: transparent;
   color: inherit;
   overscroll-behavior: contain;
