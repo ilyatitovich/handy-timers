@@ -1,0 +1,93 @@
+export type SegmentKind = 'focus' | 'break' | 'work' | 'rest' | 'timer' | 'warmup' | 'cooldown'
+
+export interface Segment {
+  id: string
+  label: string
+  kind: SegmentKind
+  durationMs: number
+}
+
+export type RunSourceType = 'pomodoro' | 'timer' | 'workout'
+
+export interface RunSource {
+  type: RunSourceType
+  refId: string
+}
+
+export interface Run {
+  id: string
+  source: RunSource
+  segments: Segment[]
+  startedAt: number
+  pausedAt: number | null
+  pausedTotalMs: number
+  /** Extra elapsed time applied when skipping forward through segments. */
+  skippedMs: number
+  completedSessions?: number
+}
+
+export interface RunSnapshot {
+  elapsedMs: number
+  totalMs: number
+  remainingMs: number
+  segmentIndex: number
+  segment: Segment | null
+  segmentElapsedMs: number
+  segmentRemainingMs: number
+  nextSegment: Segment | null
+  done: boolean
+  paused: boolean
+  progress: number
+}
+
+export interface PomodoroSettings {
+  focusMs: number
+  shortBreakMs: number
+  longBreakMs: number
+  longBreakEvery: number
+  autoStartBreaks: boolean
+  autoStartFocus: boolean
+  sessionsToBuild: number
+}
+
+export interface FreeTimer {
+  id: string
+  name: string
+  durationMs: number
+  color?: string
+  createdAt: number
+}
+
+export interface WorkoutStep {
+  id: string
+  name: string
+  kind: 'work' | 'rest'
+  durationMs: number
+}
+
+export interface WorkoutBlock {
+  id: string
+  name: string
+  rounds: number
+  restBetweenRoundsMs: number
+  steps: WorkoutStep[]
+}
+
+export interface Workout {
+  id: string
+  name: string
+  warmupMs: number
+  cooldownMs: number
+  blocks: WorkoutBlock[]
+  updatedAt: number
+}
+
+export type ThemePreference = 'system' | 'light' | 'dark'
+
+export interface AppSettings {
+  theme: ThemePreference
+  soundEnabled: boolean
+  vibrateEnabled: boolean
+  pomodoro: PomodoroSettings
+  completedPomodoros: number
+}

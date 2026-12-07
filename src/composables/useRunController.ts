@@ -1,0 +1,106 @@
+import { computed, ref, watch, type Ref } from 'vue'
+
+import { useAlarm } from './useAlarm'
+import { useNotifications } from './useNotifications'
+import { useNow } from './useNow'
+import { useWakeLock } from './useWakeLock'
+import { snapshot } from '@/engine/snapshot'
+import type { Run } from '@/engine/types'
+import { useRunsStore } from '@/stores/runs'
+import { useSettingsStore } from '@/stores/settings'
+
+/**
+ * Watches a run, drives the clock UI, and fires alarms when segments end.
+ */
+export function useRunController(run: Ref<Run | undefined>) {
+  const runs = useRunsStore()
+  const settings = useSettingsStore()
+  const { now } = useNow()
+  const alarm = useAlarm()
+  const notifications = useNotifications()
+
+  const snap = computed(() => {
+    if (!run.value) return null
+    return snapshot(run.value, now.value)
+  })
+
+  const keepAwake = computed(
+    () => !!run.value && !!snap.value && !snap.value.done && !snap.value.paused
+  )
+  useWakeLock(keepAwake)
+
+  const lastSegmentIndex = ref<number | null>(null)
+  const lastTickSecond = ref<number | null>(null)
+  const finished = ref(false)
+
+  watch(
+    snap,
+    async current => {
+      if (!run.value || !current) {
+        lastSegmentIndex.value = null
+        finished.value = false
+        return
+      }
+
+      if (current.done) {
+        if (!finished.value) {
+          finished.value = true
+          alarm.playComplete()
+          await notifications.notify('Timer finished', current.segment?.label)
+        }
+        return
+      }
+
+      if (
+        lastSegmentIndex.value !== null &&
+        current.segmentIndex !== lastSegmentIndex.value
+      ) {
+        const finishedSegment = run.value.segments[lastSegmentIndex.value]
+        if (
+          finishedSegment?.kind === 'focus' &&
+          run.value.source.type === 'pomodoro'
+        ) {
+          await settings.incrementCompletedPomodoros()
+        }
+        alarm.playSegmentEnd()
+        await notifications.notify(
+          current.segment?.label ?? 'Next',
+          current.nextSegment ? `Up next: ${current.nextSegment.label}` : undefined
+        )
+      }
+      lastSegmentIndex.value = current.segmentIndex
+
+      const remainingSec = Math.ceil(current.segmentRemainingMs / 1000)
+      if (
+        remainingSec <= 3 &&
+        remainingSec > 0 &&
+        remainingSec !== lastTickSecond.value &&
+        !current.paused
+      ) {
+        lastTickSecond.value = remainingSec
+        alarm.playTick()
+      }
+      if (remainingSec > 3) lastTickSecond.value = null
+    },
+    { flush: 'post' }
+  )
+
+  async function startGesture() {
+    await alarm.unlockAudio()
+    await notifications.requestPermission()
+  }
+
+  return {
+    now,
+    snap,
+    startGesture,
+    pause: () => run.value && runs.pause(run.value.id),
+    resume: async () => {
+      await startGesture()
+      if (run.value) await runs.resume(run.value.id)
+    },
+    skip: () => run.value && runs.skip(run.value.id),
+    previous: () => run.value && runs.previous(run.value.id),
+    end: () => run.value && runs.end(run.value.id)
+  }
+}
