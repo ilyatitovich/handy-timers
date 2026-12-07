@@ -78,6 +78,9 @@ export function useRunController(run: Ref<Run | undefined>) {
         current.segmentIndex !== lastSegmentIndex.value
       ) {
         const finishedSegment = run.value.segments[lastSegmentIndex.value]
+        // Record the transition immediately so later clock ticks cannot re-handle it
+        // while we await persist / notification work.
+        lastSegmentIndex.value = current.segmentIndex
         if (
           finishedSegment?.kind === 'focus' &&
           run.value.source.type === 'pomodoro'
@@ -89,8 +92,9 @@ export function useRunController(run: Ref<Run | undefined>) {
           current.segment?.label ?? 'Next',
           current.nextSegment ? `Up next: ${current.nextSegment.label}` : undefined
         )
+      } else {
+        lastSegmentIndex.value = current.segmentIndex
       }
-      lastSegmentIndex.value = current.segmentIndex
 
       const remainingSec = Math.ceil(current.segmentRemainingMs / 1000)
       if (
