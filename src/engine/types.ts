@@ -82,6 +82,17 @@ export interface Workout {
   updatedAt: number
 }
 
+export interface PomodoroTask {
+  id: string
+  title: string
+  /** Optional planned focus sessions for this task. */
+  estimate: number | null
+  /** Focus sessions completed while this task was active. */
+  completedCount: number
+  done: boolean
+  createdAt: number
+}
+
 export type ThemePreference = 'system' | 'light' | 'dark'
 
 export type AlarmSound = 'chime' | 'bell' | 'digital' | 'kitchen'
@@ -109,4 +120,5 @@ export interface AppSettings {
   alarm: AlarmSettings
   focusSound: FocusSoundSettings
   completedPomodoros: number
+  activeTaskId: string | null
 }

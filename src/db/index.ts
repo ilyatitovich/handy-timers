@@ -21,6 +21,9 @@ export function getDb(): Promise<IDBPDatabase<HandyTimersDB>> {
           const runs = db.createObjectStore('runs', { keyPath: 'id' })
           runs.createIndex('by-source-type', 'source.type')
         }
+        if (!db.objectStoreNames.contains('tasks')) {
+          db.createObjectStore('tasks', { keyPath: 'id' })
+        }
       }
     })
   }

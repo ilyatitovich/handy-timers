@@ -79,6 +79,11 @@ export const useSettingsStore = defineStore('settings', () => {
     await persist()
   }
 
+  async function setActiveTaskId(id: string | null) {
+    settings.value.activeTaskId = id
+    await persist()
+  }
+
   return {
     settings,
     ready,
@@ -92,6 +97,7 @@ export const useSettingsStore = defineStore('settings', () => {
     updateAlarm,
     updateFocusSound,
     incrementCompletedPomodoros,
-    resetCompletedPomodoros
+    resetCompletedPomodoros,
+    setActiveTaskId
   }
 })

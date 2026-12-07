@@ -3,6 +3,7 @@ import type { DBSchema } from 'idb'
 import type {
   AppSettings,
   FreeTimer,
+  PomodoroTask,
   Run,
   Workout
 } from '@/engine/types'
@@ -25,10 +26,14 @@ export interface HandyTimersDB extends DBSchema {
     value: Run
     indexes: { 'by-source-type': string }
   }
+  tasks: {
+    key: string
+    value: PomodoroTask
+  }
 }
 
 export const DB_NAME = 'handy-timers'
-export const DB_VERSION = 1
+export const DB_VERSION = 2
 
 export const SETTINGS_KEY = 'app'
 
@@ -54,5 +59,6 @@ export const DEFAULT_SETTINGS: AppSettings = {
   focusSound: {
     sound: 'none',
     volume: 50
-  }
+  },
+  activeTaskId: null
 }

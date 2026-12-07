@@ -6,6 +6,7 @@ import { getDb, resetDbCache } from '../index'
 import { DEFAULT_SETTINGS } from '../schema'
 import { deleteRun, listRunsByType, putRun } from './runsRepo'
 import { getSettings, saveSettings } from './settingsRepo'
+import { clearTasks, listTasks, putTask } from './tasksRepo'
 import { deleteTimer, listTimers, putTimer } from './timersRepo'
 
 async function wipeDb() {
@@ -81,5 +82,36 @@ describe('repositories', () => {
     expect(await listRunsByType('timer')).toHaveLength(1)
     await deleteRun('r1')
     expect(await listRunsByType('timer')).toHaveLength(0)
+  })
+
+  it('stores tasks with finished ones sorted last', async () => {
+    await putTask({
+      id: 'a',
+      title: 'Done first',
+      estimate: 2,
+      completedCount: 2,
+      done: true,
+      createdAt: 1
+    })
+    await putTask({
+      id: 'b',
+      title: 'Open later',
+      estimate: null,
+      completedCount: 0,
+      done: false,
+      createdAt: 3
+    })
+    await putTask({
+      id: 'c',
+      title: 'Open earlier',
+      estimate: 4,
+      completedCount: 1,
+      done: false,
+      createdAt: 2
+    })
+
+    expect((await listTasks()).map(task => task.id)).toEqual(['c', 'b', 'a'])
+    await clearTasks(['a'])
+    expect(await listTasks()).toHaveLength(2)
   })
 })

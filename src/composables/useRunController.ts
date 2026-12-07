@@ -8,6 +8,7 @@ import { snapshot } from '@/engine/snapshot'
 import type { Run } from '@/engine/types'
 import { useRunsStore } from '@/stores/runs'
 import { useSettingsStore } from '@/stores/settings'
+import { useTasksStore } from '@/stores/tasks'
 
 /**
  * Watches a run, drives the clock UI, and fires alarms when segments end.
@@ -15,6 +16,7 @@ import { useSettingsStore } from '@/stores/settings'
 export function useRunController(run: Ref<Run | undefined>) {
   const runs = useRunsStore()
   const settings = useSettingsStore()
+  const tasks = useTasksStore()
   const { now } = useNow()
   const alarm = useAlarm()
   const notifications = useNotifications()
@@ -86,6 +88,7 @@ export function useRunController(run: Ref<Run | undefined>) {
           run.value.source.type === 'pomodoro'
         ) {
           await settings.incrementCompletedPomodoros()
+          await tasks.recordFocusComplete()
         }
         alarm.playSegmentEnd()
         await notifications.notify(

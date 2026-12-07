@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue'
 
 import PomodoroSettingsSheet from './PomodoroSettings.vue'
+import TaskPanel from './TaskPanel.vue'
 import CircleButton from '@/components/CircleButton.vue'
 import ProgressRing from '@/components/ProgressRing.vue'
 import { useAlarm } from '@/composables/useAlarm'
@@ -10,10 +11,12 @@ import { useRunController } from '@/composables/useRunController'
 import { snapshot } from '@/engine/snapshot'
 import { useRunsStore } from '@/stores/runs'
 import { useSettingsStore } from '@/stores/settings'
+import { useTasksStore } from '@/stores/tasks'
 import { formatDuration } from '@/utils/format'
 
 const settings = useSettingsStore()
 const runs = useRunsStore()
+const tasks = useTasksStore()
 const alarm = useAlarm()
 const notifications = useNotifications()
 
@@ -82,7 +85,10 @@ async function onEnd() {
       <div class="overlay">
         <p class="status">{{ statusLabel }}</p>
         <p class="time time-display">{{ display }}</p>
-        <p v-if="snap?.nextSegment" class="next">
+        <p v-if="tasks.activeTask && !tasks.activeTask.done" class="task-name">
+          {{ tasks.activeTask.title }}
+        </p>
+        <p v-else-if="snap?.nextSegment" class="next">
           Next · {{ snap.nextSegment.label }}
         </p>
       </div>
@@ -119,6 +125,8 @@ async function onEnd() {
       />
       <span v-else class="spacer" />
     </div>
+
+    <TaskPanel />
 
     <PomodoroSettingsSheet
       :open="showSettings"
@@ -179,10 +187,18 @@ async function onEnd() {
   line-height: 1;
 }
 
-.next {
+.next,
+.task-name {
   margin: 0;
   color: var(--label-secondary);
   font-size: 14px;
+}
+
+.task-name {
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .controls {
